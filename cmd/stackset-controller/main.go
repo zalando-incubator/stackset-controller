@@ -49,6 +49,7 @@ var (
 		SecretSupportEnabled        bool
 		PCSSupportEnabled           bool
 		ForwardSupportEnabled       bool
+		ForwardBackendLocalID       string
 	}
 )
 
@@ -73,6 +74,7 @@ func main() {
 	kingpin.Flag("enable-secret-support", "Enable support for Secrets on StackSets.").Default("false").BoolVar(&config.SecretSupportEnabled)
 	kingpin.Flag("enable-pcs-support", "Enable support for PlatformCredentialsSet on StackSets.").Default("false").BoolVar(&config.PCSSupportEnabled)
 	kingpin.Flag("enable-forward-support", "Enable support for skipper traffic forwarding.").Default("false").BoolVar(&config.ForwardSupportEnabled)
+	kingpin.Flag("forward-backend-local-id", "Local backend ID; StackSets targeting this ID do not forward traffic. An empty ID disables matching.").StringVar(&config.ForwardBackendLocalID)
 	kingpin.Parse()
 
 	if config.Debug {
@@ -95,6 +97,7 @@ func main() {
 		SecretSupportEnabled:     config.SecretSupportEnabled,
 		PcsSupportEnabled:        config.PCSSupportEnabled,
 		ForwardSupportEnabled:    config.ForwardSupportEnabled,
+		ForwardBackendLocalID:    config.ForwardBackendLocalID,
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

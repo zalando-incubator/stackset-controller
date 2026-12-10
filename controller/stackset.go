@@ -78,6 +78,7 @@ type StackSetConfig struct {
 	SecretSupportEnabled     bool
 	PcsSupportEnabled        bool
 	ForwardSupportEnabled    bool
+	ForwardBackendLocalID    string
 }
 
 type stacksetEvent struct {
@@ -760,7 +761,7 @@ func (c *StackSetController) ReconcileTrafficSegments(
 
 // CreateCurrentStack creates a new Stack object for the current stack, if needed
 func (c *StackSetController) CreateCurrentStack(ctx context.Context, ssc *core.StackSetContainer) error {
-	newStack, newStackVersion := ssc.NewStack(c.config.ForwardSupportEnabled)
+	newStack, newStackVersion := ssc.NewStack(c.config.ForwardSupportEnabled, c.config.ForwardBackendLocalID)
 	if newStack == nil {
 		return nil
 	}
