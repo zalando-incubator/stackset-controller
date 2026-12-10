@@ -371,9 +371,44 @@ func TestStackSetNewStack(t *testing.T) {
 				StackContainers:             tc.stacks,
 				backendWeightsAnnotationKey: traffic.DefaultBackendWeightsAnnotationKey,
 			}
-			newStack, newStackName := stackset.NewStack(false)
+			newStack, newStackName := stackset.NewStack(false, "")
 			require.EqualValues(t, tc.expectedStack, newStack)
 			require.EqualValues(t, tc.expectedStackName, newStackName)
+		})
+	}
+}
+
+func TestNewStackForwardBackendLocalID(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		enabled     bool
+		annotations map[string]string
+		localID     string
+		forward     bool
+	}{
+		{name: "matching local ID", enabled: true, annotations: map[string]string{forwardBackendAnnotation: "cluster-a"}, localID: "cluster-a"},
+		{name: "different local ID", enabled: true, annotations: map[string]string{forwardBackendAnnotation: "cluster-b"}, localID: "cluster-a", forward: true},
+		{name: "forward support disabled", annotations: map[string]string{forwardBackendAnnotation: "cluster-b"}, localID: "cluster-a"},
+		{name: "annotation absent", enabled: true, localID: "cluster-a"},
+		{name: "empty local ID preserves legacy behavior", enabled: true, annotations: map[string]string{forwardBackendAnnotation: ""}, forward: true},
+		{name: "empty annotation with local ID", enabled: true, annotations: map[string]string{forwardBackendAnnotation: ""}, localID: "cluster-a", forward: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stackset := &StackSetContainer{StackSet: &zv1.StackSet{
+				ObjectMeta: metav1.ObjectMeta{Name: "app", Annotations: tc.annotations},
+			}}
+			stackset.StackSet.Spec.StackTemplate.Annotations = map[string]string{"example.org/other": "value"}
+			stack, _ := stackset.NewStack(tc.enabled, tc.localID)
+			require.NotNil(t, stack)
+			require.Equal(t, tc.forward, stack.TrafficForward())
+			require.Equal(t, "value", stack.Stack.Annotations["example.org/other"])
+			require.Equal(t, map[string]string{"example.org/other": "value"}, stackset.StackSet.Spec.StackTemplate.Annotations)
+			if tc.forward {
+				require.Equal(t, forwardBackendName, stack.Stack.Annotations[forwardBackendAnnotation])
+				require.Nil(t, stack.GenerateDeployment())
+			} else {
+				require.NotNil(t, stack.GenerateDeployment())
+			}
 		})
 	}
 }
