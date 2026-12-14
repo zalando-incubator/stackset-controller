@@ -390,6 +390,36 @@ func TestCreateCurrentStack(t *testing.T) {
 	require.True(t, errors.IsNotFound(err))
 }
 
+func TestCreateCurrentStackForwardBackendLocalID(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		target  string
+		forward bool
+	}{
+		{name: "local", target: "cluster-a"},
+		{name: "remote", target: "cluster-b", forward: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := NewTestEnvironment()
+			env.controller.config.ForwardSupportEnabled = true
+			env.controller.config.ForwardBackendLocalID = "cluster-a"
+			stackset := testStackset("foo", "default", "123")
+			stackset.Annotations = map[string]string{"zalando.org/forward-backend": tc.target}
+			stackset.Spec.StackTemplate.Spec.Version = "v1"
+			require.NoError(t, env.CreateStacksets(context.Background(), []zv1.StackSet{stackset}))
+			container := &core.StackSetContainer{
+				StackSet:        &stackset,
+				StackContainers: map[types.UID]*core.StackContainer{},
+			}
+			require.NoError(t, env.controller.CreateCurrentStack(context.Background(), container))
+			stack, err := env.client.ZalandoV1().Stacks(stackset.Namespace).Get(context.Background(), "foo-v1", metav1.GetOptions{})
+			require.NoError(t, err)
+			_, forwarded := stack.Annotations["zalando.org/forward-backend"]
+			require.Equal(t, tc.forward, forwarded)
+		})
+	}
+}
+
 func TestCleanupOldStacks(t *testing.T) {
 	env := NewTestEnvironment()
 

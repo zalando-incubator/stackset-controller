@@ -3,6 +3,22 @@
 * [Configure port mapping](#configure-port-mapping)
 * [Specifying Horizontal Pod Autoscaler](#specifying-horizontal-pod-autoscaler)
 * [Enable stack prescaling](#enable-stack-prescaling)
+* [Forward traffic to another backend](#forward-traffic-to-another-backend)
+
+## Forward traffic to another backend
+
+With `--enable-forward-support`, a StackSet annotated with
+`zalando.org/forward-backend` creates Stacks that forward traffic through
+Skipper instead of running a local Deployment. Set `--forward-backend-local-id`
+to identify the local backend: when the StackSet annotation value matches this
+non-empty ID, newly created Stacks run locally instead. Other annotation values
+continue to enable forwarding. If the flag is omitted or empty, any annotation
+value enables forwarding, as before.
+
+The forwarding decision is recorded when each Stack is created. Changing the
+annotation or flag does not change existing Stacks; a new Stack version is
+needed for the new decision to take effect. Skipper must also be configured
+with its forward backend URL.
 
 ## Configure port mapping
 

@@ -53,11 +53,9 @@ func sanitizeServicePorts(service *zv1.StackServiceSpec) *zv1.StackServiceSpec {
 }
 
 // NewStack returns an (optional) stack that should be created
-func (ssc *StackSetContainer) NewStack(forwardSupportEnabled bool) (*StackContainer, string) {
-	_, forwardMigration := ssc.StackSet.Annotations[forwardBackendAnnotation]
-	if !forwardSupportEnabled {
-		forwardMigration = false
-	}
+func (ssc *StackSetContainer) NewStack(forwardSupportEnabled bool, forwardBackendLocalID string) (*StackContainer, string) {
+	forwardBackend, annotated := ssc.StackSet.Annotations[forwardBackendAnnotation]
+	forwardMigration := forwardSupportEnabled && annotated && (forwardBackendLocalID == "" || forwardBackend != forwardBackendLocalID)
 	observedStackVersion := ssc.StackSet.Status.ObservedStackVersion
 	stackVersion := currentStackVersion(ssc.StackSet)
 	stackName := generateStackName(ssc.StackSet, stackVersion)
@@ -86,11 +84,9 @@ func (ssc *StackSetContainer) NewStack(forwardSupportEnabled bool) (*StackContai
 			spec.RouteGroup = ssc.StackSet.Spec.RouteGroup.DeepCopy()
 		}
 
+		annotations := ssc.StackSet.Spec.StackTemplate.Annotations
 		if forwardMigration {
-			if ssc.StackSet.Spec.StackTemplate.Annotations == nil {
-				ssc.StackSet.Spec.StackTemplate.Annotations = make(map[string]string)
-			}
-			ssc.StackSet.Spec.StackTemplate.Annotations[forwardBackendAnnotation] = forwardBackendName
+			annotations = mergeLabels(annotations, map[string]string{forwardBackendAnnotation: forwardBackendName})
 		}
 
 		return &StackContainer{
@@ -113,7 +109,7 @@ func (ssc *StackSetContainer) NewStack(forwardSupportEnabled bool) (*StackContai
 						ssc.StackSet.Labels,
 						map[string]string{StackVersionLabelKey: stackVersion},
 					),
-					Annotations: ssc.StackSet.Spec.StackTemplate.Annotations,
+					Annotations: annotations,
 				},
 				Spec: *spec,
 			},
