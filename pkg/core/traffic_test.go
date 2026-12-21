@@ -1868,6 +1868,64 @@ func TestComputeTrafficSegments(t *testing.T) {
 			},
 			expectErr: false,
 		},
+		{
+			actualTrafficWeights: map[types.UID]float64{
+				"stack-b": 30.0,
+				"stack-a": 20.0,
+				"stack-c": 50.0,
+			},
+			ingressSegments: map[types.UID]string{
+				"stack-b": "TrafficSegment(0.0, 0.2)",
+				"stack-a": "TrafficSegment(0.2, 0.6)",
+				"stack-c": "TrafficSegment(0.6, 1.0)",
+			},
+			routeGroupSegments: map[types.UID]string{
+				"stack-b": "",
+				"stack-a": "",
+				"stack-c": "",
+			},
+			expected: []types.UID{"stack-b", "stack-c", "stack-a"},
+			expectedLowerLimits: map[types.UID]float64{
+				"stack-b": 0.0,
+				"stack-a": 0.3,
+				"stack-c": 0.5,
+			},
+			expectedUpperLimits: map[types.UID]float64{
+				"stack-b": 0.3,
+				"stack-a": 0.5,
+				"stack-c": 1.0,
+			},
+			expectErr: false,
+		},
+		{
+			actualTrafficWeights: map[types.UID]float64{
+				"stack-z": 20.0,
+				"stack-b": 40.0,
+				"stack-a": 40.0,
+			},
+			ingressSegments: map[types.UID]string{
+				"stack-z": "TrafficSegment(0.0, 0.1)",
+				"stack-b": "TrafficSegment(0.1, 0.5)",
+				"stack-a": "TrafficSegment(0.5, 1.0)",
+			},
+			routeGroupSegments: map[types.UID]string{
+				"stack-z": "",
+				"stack-b": "",
+				"stack-a": "",
+			},
+			expected: []types.UID{"stack-z", "stack-b", "stack-a"},
+			expectedLowerLimits: map[types.UID]float64{
+				"stack-z": 0.0,
+				"stack-b": 0.2,
+				"stack-a": 0.6000000000000001,
+			},
+			expectedUpperLimits: map[types.UID]float64{
+				"stack-z": 0.2,
+				"stack-b": 0.6000000000000001,
+				"stack-a": 1.0,
+			},
+			expectErr: false,
+		},
 	} {
 		stackContainers := map[types.UID]*StackContainer{}
 		for k, v := range tc.actualTrafficWeights {
