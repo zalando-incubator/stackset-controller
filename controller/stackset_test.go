@@ -2,13 +2,16 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	rgv1 "github.com/szuecs/routegroup-client/apis/zalando.org/v1"
+	rgfake "github.com/szuecs/routegroup-client/client/clientset/versioned/fake"
 	zv1 "github.com/zalando-incubator/stackset-controller/pkg/apis/zalando.org/v1"
+	ssfake "github.com/zalando-incubator/stackset-controller/pkg/client/clientset/versioned/fake"
 	"github.com/zalando-incubator/stackset-controller/pkg/core"
 	apps "k8s.io/api/apps/v1"
 	autoscaling "k8s.io/api/autoscaling/v2"
@@ -16,7 +19,10 @@ import (
 	networking "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func TestGetOwnerUID(t *testing.T) {
@@ -322,6 +328,103 @@ func TestCollectResources(t *testing.T) {
 			resources, err := env.controller.collectResources(context.Background())
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, resources)
+		})
+	}
+}
+
+func TestCollectResourcesErrors(t *testing.T) {
+	failList := func(err error) k8stesting.ReactionFunc {
+		return func(action k8stesting.Action) (bool, runtime.Object, error) {
+			return true, nil, err
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		resource string
+		attach   func(tc *testClient, resource string, err error)
+		expected string
+	}{
+		{
+			name:     "stacks list fails",
+			resource: "stacks",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.ssClient.(*ssfake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list Stacks: boom",
+		},
+		{
+			name:     "ingresses list fails",
+			resource: "ingresses",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list Ingresses: boom",
+		},
+		{
+			name:     "routegroups list fails",
+			resource: "routegroups",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.rgClient.(*rgfake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list RouteGroups: boom",
+		},
+		{
+			name:     "deployments list fails",
+			resource: "deployments",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list Deployments: boom",
+		},
+		{
+			name:     "services list fails",
+			resource: "services",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list Services: boom",
+		},
+		{
+			name:     "hpas list fails",
+			resource: "horizontalpodautoscalers",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list HPAs: boom",
+		},
+		{
+			name:     "configmaps list fails",
+			resource: "configmaps",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list ConfigMaps: boom",
+		},
+		{
+			name:     "secrets list fails",
+			resource: "secrets",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.Interface.(*fake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list Secrets: boom",
+		},
+		{
+			name:     "platformcredentialssets list fails",
+			resource: "platformcredentialssets",
+			attach: func(tc *testClient, resource string, err error) {
+				tc.ssClient.(*ssfake.Clientset).PrependReactor("list", resource, failList(err))
+			},
+			expected: "failed to list PlatformCredentialsSet: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := NewTestEnvironment()
+			tc.attach(env.client.(*testClient), tc.resource, fmt.Errorf("boom"))
+
+			resources, err := env.controller.collectResources(context.Background())
+			require.Nil(t, resources)
+			require.EqualError(t, err, tc.expected)
 		})
 	}
 }

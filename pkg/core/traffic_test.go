@@ -2009,3 +2009,47 @@ func TestComputeTrafficSegments(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeWeights(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		weights  map[string]float64
+		expected map[string]float64
+	}{
+		{
+			name:     "empty map",
+			weights:  map[string]float64{},
+			expected: map[string]float64{},
+		},
+		{
+			name:     "single zero weight",
+			weights:  map[string]float64{"v1": 0},
+			expected: map[string]float64{"v1": 100},
+		},
+		{
+			name:     "all zero weights distributed equally",
+			weights:  map[string]float64{"v1": 0, "v2": 0, "v3": 0, "v4": 0},
+			expected: map[string]float64{"v1": 25, "v2": 25, "v3": 25, "v4": 25},
+		},
+		{
+			name:     "already sums to 100",
+			weights:  map[string]float64{"v1": 30, "v2": 70},
+			expected: map[string]float64{"v1": 30, "v2": 70},
+		},
+		{
+			name:     "scales non-zero weights to 100",
+			weights:  map[string]float64{"v1": 1, "v2": 3},
+			expected: map[string]float64{"v1": 25, "v2": 75},
+		},
+		{
+			name:     "preserves zero alongside positive weights",
+			weights:  map[string]float64{"v1": 0, "v2": 20, "v3": 60},
+			expected: map[string]float64{"v1": 0, "v2": 25, "v3": 75},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			normalizeWeights(tc.weights)
+			require.Equal(t, tc.expected, tc.weights)
+		})
+	}
+}
