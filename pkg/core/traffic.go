@@ -447,8 +447,10 @@ func (ssc *StackSetContainer) ComputeTrafficSegments() ([]types.UID, error) {
 	// Sorts descending by weight diff, to make sure we apply growing segments
 	// first.
 	sort.SliceStable(changes, func(i, j int) bool {
-		if weightDiffs[changes[i].id] > weightDiffs[changes[j].id] {
-			return true
+		diffI := weightDiffs[changes[i].id]
+		diffJ := weightDiffs[changes[j].id]
+		if diffI != diffJ {
+			return diffI > diffJ
 		}
 
 		return changes[i].id < changes[j].id
