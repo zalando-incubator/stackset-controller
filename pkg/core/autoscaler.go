@@ -272,6 +272,9 @@ func podJsonMetric(metrics zv1.AutoscalerMetrics) (*autoscaling.MetricSpec, map[
 	if metrics.Average == nil {
 		return nil, nil, fmt.Errorf("average is not specified for metric")
 	}
+	if metrics.Endpoint == nil || metrics.Endpoint.Port == 0 || metrics.Endpoint.Path == "" || metrics.Endpoint.Key == "" || metrics.Endpoint.Name == "" {
+		return nil, nil, fmt.Errorf("the metrics endpoint is not specified correctly")
+	}
 	average := metrics.Average.DeepCopy()
 	generated := &autoscaling.MetricSpec{
 		Type: autoscaling.PodsMetricSourceType,
@@ -284,9 +287,6 @@ func podJsonMetric(metrics zv1.AutoscalerMetrics) (*autoscaling.MetricSpec, map[
 				AverageValue: &average,
 			},
 		},
-	}
-	if metrics.Endpoint == nil || metrics.Endpoint.Port == 0 || metrics.Endpoint.Path == "" || metrics.Endpoint.Key == "" || metrics.Endpoint.Name == "" {
-		return nil, nil, fmt.Errorf("the metrics endpoint is not specified correctly")
 	}
 	annotations := map[string]string{
 		fmt.Sprintf(metricConfigJSONKey, metrics.Endpoint.Name):  metrics.Endpoint.Key,

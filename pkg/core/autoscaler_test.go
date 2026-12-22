@@ -540,6 +540,13 @@ func TestPodJsonMetricInvalid(t *testing.T) {
 		_, _, err := podJsonMetric(metrics)
 		require.Error(t, err, "created metric with invalid configuration")
 	}
+
+	avg := resource.MustParse("10")
+	_, _, err := podJsonMetric(zv1.AutoscalerMetrics{
+		Type:    zv1.PodJSONAutoscalerMetric,
+		Average: &avg,
+	})
+	require.Error(t, err, "created metric with nil endpoint")
 }
 
 func TestZMONMetricInvalid(t *testing.T) {
